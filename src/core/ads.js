@@ -1,29 +1,94 @@
-// Ad Monetization Adapter — Ready for Google AdSense (H5 Games Ads), CrazyGames, Poki, or AdinPlay.
-// Flip `enabled: true` and drop your provider SDK inside the marked hooks when publishing online.
+// Multi-Provider Ad & Game Portal SDK Adapter
+// Supports: Google AdSense (H5 Games Ads), Poki, CrazyGames, and AdinPlay.
+// To activate ads in production:
+//   1. Set `enabled: true` and `provider` below.
+//   2. Load the matching provider <script> tag in index.html (see ADS_AND_PORTALS.md).
+//   3. For AdSense H5, paste your publisher line into ads.txt at the repo root.
 
 export const AD_CONFIG = {
-  enabled: false,          // Set true in production once your ad provider approves your domain
-  provider: 'none',        // 'adsense-h5' | 'crazygames' | 'poki' | 'adinplay' | 'none'
-  interstitialEvery: 3,    // Show at most 1 interstitial every N finished matches (never mid-game!)
-  minCooldownSec: 90,      // Minimum seconds between interstitials
+  enabled: false,          // Flip true once approved by your ad provider or portal
+  provider: 'none',        // 'poki' | 'crazygames' | 'adsense-h5' | 'adinplay' | 'none'
+  adsenseClient: '',       // e.g. 'ca-pub-XXXXXXXXXXXXXXXX' (used with adsense-h5)
+  interstitialEvery: 2,    // At most 1 interstitial every N finished matches (never mid-game)
+  minCooldownSec: 75,      // Minimum seconds between interstitial breaks
+  testMode: false,         // Sets AdSense adTest='on' / logs SDK calls while testing
 };
 
 let matchesSinceAd = 0;
 let lastAdAt = 0;
+let gameplayActive = false;
+let initialized = false;
+let muteCallback = null;
+
+function setAdMuted(muted) {
+  try { muteCallback?.(muted); } catch {}
+}
 
 export const ads = {
-  init() {
-    if (!AD_CONFIG.enabled) return;
-    // Show banner container when ads are turned on
-    const slot = document.getElementById('ad-banner-slot');
-    if (slot) slot.classList.remove('hidden');
+  async init({ onAudioMute } = {}) {
+    if (initialized) return;
+    initialized = true;
+    if (typeof onAudioMute === 'function') muteCallback = onAudioMute;
+    if (!AD_CONFIG.enabled || AD_CONFIG.provider === 'none') return;
 
-    // Example provider init hooks:
-    // if (AD_CONFIG.provider === 'adsense-h5') { window.adsbygoogle = window.adsbygoogle || []; }
+    // Only show HTML banner slot for self-hosted web ad networks
+    if (AD_CONFIG.provider === 'adsense-h5' || AD_CONFIG.provider === 'adinplay') {
+      const slot = document.getElementById('ad-banner-slot');
+      if (slot) slot.classList.remove('hidden');
+    }
+
+    try {
+      if (AD_CONFIG.provider === 'poki' && window.PokiSDK) {
+        await window.PokiSDK.init();
+        window.PokiSDK.gameLoadingFinished?.();
+      } else if (AD_CONFIG.provider === 'crazygames' && window.CrazyGames?.SDK) {
+        await window.CrazyGames.SDK.init();
+      } else if (AD_CONFIG.provider === 'adsense-h5') {
+        window.adsbygoogle = window.adsbygoogle || [];
+        window.adBreak = window.adConfig = function (o) { window.adsbygoogle.push(o); };
+        window.adConfig({
+          preloadAdBreaks: 'on',
+          sound: 'on',
+          ...(AD_CONFIG.testMode ? { adTest: 'on' } : {}),
+        });
+      }
+    } catch (err) {
+      console.warn('[ads] SDK init skipped:', err);
+    }
+  },
+
+  // Required lifecycle signals for Poki & CrazyGames certification
+  gameplayStart() {
+    if (gameplayActive) return;
+    gameplayActive = true;
+    if (!AD_CONFIG.enabled) return;
+    try {
+      if (AD_CONFIG.provider === 'poki') window.PokiSDK?.gameplayStart?.();
+      else if (AD_CONFIG.provider === 'crazygames') window.CrazyGames?.SDK?.game?.gameplayStart?.();
+    } catch {}
+  },
+
+  gameplayStop() {
+    if (!gameplayActive) return;
+    gameplayActive = false;
+    if (!AD_CONFIG.enabled) return;
+    try {
+      if (AD_CONFIG.provider === 'poki') window.PokiSDK?.gameplayStop?.();
+      else if (AD_CONFIG.provider === 'crazygames') window.CrazyGames?.SDK?.game?.gameplayStop?.();
+    } catch {}
+  },
+
+  happyTime() {
+    if (!AD_CONFIG.enabled) return;
+    try {
+      if (AD_CONFIG.provider === 'crazygames') window.CrazyGames?.SDK?.game?.happytime?.();
+    } catch {}
   },
 
   onMatchFinished() {
-    if (!AD_CONFIG.enabled) return;
+    this.gameplayStop();
+    this.happyTime();
+    if (!AD_CONFIG.enabled || AD_CONFIG.provider === 'none') return;
     matchesSinceAd++;
     const now = Date.now();
     if (
@@ -36,23 +101,91 @@ export const ads = {
     }
   },
 
-  showInterstitial(placement = 'match_end') {
-    if (!AD_CONFIG.enabled) return Promise.resolve(false);
-    // Plug in provider call here, e.g.:
-    // AdSense H5 Games Ads: window.adBreak?.({ type: 'next', name: placement });
-    // CrazyGames: window.CrazyGames?.SDK?.ad?.requestAd('midgame');
-    // Poki: window.PokiSDK?.commercialBreak();
-    console.debug('[ads] interstitial hook:', placement);
-    return Promise.resolve(true);
+  async showInterstitial(placement = 'match_end') {
+    if (!AD_CONFIG.enabled || AD_CONFIG.provider === 'none') return false;
+    setAdMuted(true);
+    try {
+      if (AD_CONFIG.provider === 'poki' && window.PokiSDK?.commercialBreak) {
+        await window.PokiSDK.commercialBreak();
+        return true;
+      }
+      if (AD_CONFIG.provider === 'crazygames' && window.CrazyGames?.SDK?.ad?.requestAd) {
+        await new Promise((resolve) => {
+          window.CrazyGames.SDK.ad.requestAd('midgame', {
+            adFinished: resolve,
+            adError: resolve,
+          });
+        });
+        return true;
+      }
+      if (AD_CONFIG.provider === 'adsense-h5' && typeof window.adBreak === 'function') {
+        await new Promise((resolve) => {
+          window.adBreak({
+            type: 'next',
+            name: placement,
+            beforeAd: () => setAdMuted(true),
+            afterAd: () => setAdMuted(false),
+            adBreakDone: resolve,
+          });
+        });
+        return true;
+      }
+      console.debug('[ads] interstitial hook:', AD_CONFIG.provider, placement);
+      return true;
+    } catch (err) {
+      console.warn('[ads] interstitial failed:', err);
+      return false;
+    } finally {
+      setAdMuted(false);
+    }
   },
 
-  showRewarded(onReward) {
-    if (!AD_CONFIG.enabled) {
+  async showRewarded(onReward, placement = 'reward_bonus') {
+    if (!AD_CONFIG.enabled || AD_CONFIG.provider === 'none') {
       onReward?.();
-      return Promise.resolve(true);
+      return true;
     }
-    // Plug in rewarded video call here and invoke onReward() only when completed.
-    onReward?.();
-    return Promise.resolve(true);
+    setAdMuted(true);
+    try {
+      if (AD_CONFIG.provider === 'poki' && window.PokiSDK?.rewardedBreak) {
+        const earned = await window.PokiSDK.rewardedBreak();
+        if (earned) onReward?.();
+        return Boolean(earned);
+      }
+      if (AD_CONFIG.provider === 'crazygames' && window.CrazyGames?.SDK?.ad?.requestAd) {
+        const earned = await new Promise((resolve) => {
+          window.CrazyGames.SDK.ad.requestAd('rewarded', {
+            adFinished: () => resolve(true),
+            adError: () => resolve(false),
+          });
+        });
+        if (earned) onReward?.();
+        return earned;
+      }
+      if (AD_CONFIG.provider === 'adsense-h5' && typeof window.adBreak === 'function') {
+        const earned = await new Promise((resolve) => {
+          let rewarded = false;
+          window.adBreak({
+            type: 'reward',
+            name: placement,
+            beforeAd: () => setAdMuted(true),
+            beforeReward: (showAdFn) => showAdFn(),
+            adViewed: () => { rewarded = true; },
+            adDismissed: () => { rewarded = false; },
+            afterAd: () => setAdMuted(false),
+            adBreakDone: () => resolve(rewarded),
+          });
+        });
+        if (earned) onReward?.();
+        return earned;
+      }
+      onReward?.();
+      return true;
+    } catch (err) {
+      console.warn('[ads] rewarded failed:', err);
+      return false;
+    } finally {
+      setAdMuted(false);
+    }
   },
 };

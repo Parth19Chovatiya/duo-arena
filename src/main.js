@@ -50,7 +50,19 @@ function init() {
   applySettingsUI();
   refreshTally();
   renderHubGrid();
-  ads.init();
+  let preAdSound = null;
+  ads.init({
+    onAudioMute: (muted) => {
+      if (muted) {
+        preAdSound = storage.get().sound;
+        if (preAdSound) storage.setSound(false);
+      } else if (preAdSound !== null) {
+        storage.setSound(preAdSound);
+        preAdSound = null;
+      }
+      applySettingsUI();
+    },
+  });
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
   document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
@@ -94,6 +106,7 @@ function bindGlobalShortcuts() {
         } else {
           audio.play('click');
           state.paused = true;
+          ads.gameplayStop();
           $('#pause-sub').textContent = state.cup
             ? `Cup Match ${state.cup.index + 1} of ${state.cup.length}`
             : `${state.activeGameMeta?.title || 'Match'} in progress`;
@@ -432,6 +445,7 @@ function bindModals() {
     if (state.finished) return;
     audio.play('click');
     state.paused = true;
+    ads.gameplayStop();
     $('#pause-sub').textContent = state.cup
       ? `Cup Match ${state.cup.index + 1} of ${state.cup.length}`
       : `${state.activeGameMeta?.title || 'Match'} in progress`;
@@ -855,7 +869,7 @@ function restartMatch() {
   if (state.onlineMode && online.connected) {
     const seed = Math.floor(Math.random() * 1e9);
     online.send('rematch', { seed });
-    launchOnlineMatch(state.activeGameMeta.id, seed);
+    launchOnlineMatch(state.activeGameMeta.id, seed, state.playerCount);
     return;
   }
   startMatch(state.activeGameMeta, state.mode, state.difficulty);
@@ -865,9 +879,11 @@ function resumeMatch() {
   state.paused = false;
   closeModal('modal-pause');
   state.lastTime = performance.now();
+  ads.gameplayStart();
 }
 
 function exitToHub() {
+  ads.gameplayStop();
   stopLoop();
   clearCountdown();
   input.clearHandlers();
@@ -913,6 +929,7 @@ function beginCountdown() {
       state.countdownTimer = setTimeout(() => {
         overlay.classList.add('hidden');
         state.countingDown = false;
+        ads.gameplayStart();
         if (state.activeGame?.onStart) state.activeGame.onStart();
       }, 420);
       return;
