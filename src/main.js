@@ -1,10 +1,10 @@
-import { GAMES, getGameById } from './registry.js';
-import { storage } from './core/storage.js';
-import { audio, haptic } from './core/audio.js';
-import { ads } from './core/ads.js';
-import { online, generateRoomCode, getDefaultRelayUrl } from './core/online.js';
-import { VFX } from './core/vfx.js';
-import { InputManager } from './core/input.js';
+import { GAMES, getGameById } from './registry.js?v=3';
+import { storage } from './core/storage.js?v=3';
+import { audio, haptic } from './core/audio.js?v=3';
+import { ads } from './core/ads.js?v=3';
+import { online, generateRoomCode, getDefaultRelayUrl } from './core/online.js?v=3';
+import { VFX } from './core/vfx.js?v=3';
+import { InputManager } from './core/input.js?v=3';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
