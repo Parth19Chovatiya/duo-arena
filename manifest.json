@@ -1,0 +1,10 @@
+{
+  "name": "DUO ARENA — 2-Player Party Games",
+  "short_name": "DUO ARENA",
+  "description": "Fast, tactile 2-player and AI mini-game collection built for phones, tablets, and desktop.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120"
+}

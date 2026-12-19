@@ -1,0 +1,2 @@
+# SPA fallback so invite links like /?room=ABCD always serve index.html
+/*  /index.html  200
