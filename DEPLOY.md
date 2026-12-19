@@ -1,5 +1,9 @@
 # DUO ARENA — Deployment & Hosting Guide
 
+**Current Production Deployment:**
+- Frontend (Cloudflare Pages): `https://duo-arena.pages.dev`
+- 2–4P WebSocket Relay (Cloudflare Workers + Durable Objects): `wss://duo-arena-relay.godfather-douarena.workers.dev`
+
 ## Which Platform Is Better: Cloudflare Pages or Vercel?
 
 For an **ad-supported, instant-play online multiplayer web game**, **Cloudflare Pages + Cloudflare Workers (Durable Objects)** is the better choice:

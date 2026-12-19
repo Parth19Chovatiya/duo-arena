@@ -1,5 +1,8 @@
 # DUO ARENA — Instant 2–4 Player & Online Web Games
 
+**Live Site:** https://duo-arena.pages.dev  
+**Online Multiplayer Relay:** `wss://duo-arena-relay.godfather-douarena.workers.dev`
+
 20 original, fast, zero-download party games built with HTML5 Canvas 2D, ES Modules, and procedural Web Audio — optimized for **PC, laptop, tablet, and mobile (portrait & landscape)**.
 
 ## Features
