@@ -1,4 +1,4 @@
-# Cloudflare Pages custom headers — optimal caching & security for DUO ARENA
+# Cloudflare Pages custom headers — instant updates & security for DUO ARENA
 /*
   X-Frame-Options: SAMEORIGIN
   X-Content-Type-Options: nosniff
@@ -9,10 +9,10 @@
   Cache-Control: public, max-age=0, must-revalidate
 
 /src/*
-  Cache-Control: public, max-age=3600, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /styles.css
-  Cache-Control: public, max-age=3600, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /manifest.json
   Cache-Control: public, max-age=86400

@@ -636,18 +636,26 @@ function bindOnline() {
     launchOnlineMatch(gameId, seed, count);
   });
 
+  $('#online-join-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('#btn-online-join')?.click();
+    }
+  });
+
   $('#btn-online-join')?.addEventListener('click', async () => {
     audio.play('click');
     setOnlineError('');
-    const code = ($('#online-join-input').value || '').trim().toUpperCase();
+    const code = ($('#online-join-input').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length < 4) {
       setOnlineError('Please enter a 4-letter room code.');
       return;
     }
     $('#online-join-status').textContent = 'Connecting...';
+    $('#online-join-status').classList.remove('ready');
     $('#btn-online-join').disabled = true;
     try {
-      const msg = await online.connect(code, getDefaultRelayUrl(), 4);
+      const msg = await online.connect(code, getDefaultRelayUrl(), 4, { isJoin: true });
       $('#online-join-status').textContent = `Joined as ${msg.role.toUpperCase()}! Waiting for host (${msg.players}/${msg.maxPlayers})...`;
       $('#online-join-status').classList.add('ready');
     } catch (err) {
@@ -660,15 +668,21 @@ function bindOnline() {
 
   // Global online events
   online.on('peer_joined', (msg) => {
+    const count = msg.players || online.players || 2;
+    const maxP = msg.maxPlayers || online.maxPlayers || 2;
     if (online.role === 'red') {
       const st = $('#online-host-status');
-      const count = msg.players || online.players || 2;
-      const maxP = msg.maxPlayers || online.maxPlayers || 2;
       st.textContent = `${count}/${maxP} players joined! Ready to start!`;
       st.classList.add('ready');
       $('#btn-online-start').classList.remove('hidden');
       audio.play('signal');
       showToast(`Player joined (${count}/${maxP})!`);
+    } else if (online.role) {
+      const jst = $('#online-join-status');
+      if (jst) {
+        jst.textContent = `Joined as ${online.role.toUpperCase()}! Waiting for host (${count}/${maxP})...`;
+        jst.classList.add('ready');
+      }
     }
   });
 
@@ -683,9 +697,28 @@ function bindOnline() {
     }
   });
 
-  online.on('peer_left', () => {
+  online.on('peer_left', (msg) => {
+    const count = msg?.players || online.players || 1;
+    const maxP = online.maxPlayers || 2;
     if (state.onlineMode) {
       showToast('A player disconnected.');
+    } else if (online.role === 'red') {
+      const st = $('#online-host-status');
+      if (count < 2) {
+        st.textContent = `Waiting for players (${count}/${maxP})...`;
+        st.classList.remove('ready');
+        $('#btn-online-start').classList.add('hidden');
+      } else {
+        st.textContent = `${count}/${maxP} players joined! Ready to start!`;
+        st.classList.add('ready');
+      }
+    } else if (online.role) {
+      const jst = $('#online-join-status');
+      if (jst) {
+        jst.textContent = msg?.role === 'red'
+          ? 'Host left the room.'
+          : `Joined as ${online.role.toUpperCase()}! Waiting for host (${count}/${maxP})...`;
+      }
     }
   });
 

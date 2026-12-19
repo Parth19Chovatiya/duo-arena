@@ -111,16 +111,29 @@ server.on('upgrade', (req, socket) => {
   if (code.length < 4) { socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'); socket.destroy(); return; }
 
   const room = getRoom(code);
+  const isJoin = url.searchParams.get('join') === '1';
   const reqMax = Number(url.searchParams.get('max') || 0);
+  const key = req.headers['sec-websocket-key'];
+  const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
+
+  if (isJoin && room.clients.size === 0) {
+    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    socket.write(encodeFrame(JSON.stringify({ type: 'error', code: 'NOT_FOUND', message: `Room ${code} not found. Ask the host to create it first.` }), 0x1));
+    rooms.delete(code);
+    socket.end();
+    return;
+  }
+
   if (room.clients.size === 0 && (reqMax === 2 || reqMax === 3 || reqMax === 4)) {
     room.maxPlayers = reqMax;
   }
   if (room.clients.size >= room.maxPlayers) {
-    socket.write('HTTP/1.1 409 Conflict\r\n\r\n'); socket.destroy(); return;
+    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    socket.write(encodeFrame(JSON.stringify({ type: 'error', code: 'ROOM_FULL', message: `Room ${code} is full (${room.maxPlayers}/${room.maxPlayers} players).` }), 0x1));
+    socket.end();
+    return;
   }
 
-  const key = req.headers['sec-websocket-key'];
-  const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
 
   const taken = new Set([...room.clients].map((c) => c.role));

@@ -1,6 +1,6 @@
 // Cloudflare Worker + Durable Object WebSocket Relay for DUO ARENA
 // Supports 2-player rooms AND 3-4 player party rooms (Metro Tycoon, Ludo, etc.)
-// Deploy with: cd worker && npx wrangler deploy
+// Survives Durable Object hibernation by persisting roomMeta in storage.
 
 const ROLES = ['red', 'blue', 'green', 'yellow'];
 
@@ -8,77 +8,128 @@ export class GameRoom {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.sessions = new Map(); // ws -> { role, joinedAt }
-    this.roomMeta = { gameId: 'tictactoe', maxPlayers: 2 };
+    this.roomMeta = null;
+  }
+
+  async loadMeta() {
+    if (this.roomMeta) return this.roomMeta;
+    const saved = await this.state.storage.get('roomMeta');
+    this.roomMeta = saved && typeof saved === 'object'
+      ? { gameId: saved.gameId || 'tictactoe', maxPlayers: saved.maxPlayers || 2 }
+      : { gameId: 'tictactoe', maxPlayers: 2 };
+    return this.roomMeta;
+  }
+
+  async saveMeta(meta) {
+    this.roomMeta = meta;
+    await this.state.storage.put('roomMeta', meta);
   }
 
   async fetch(request) {
     const url = new URL(request.url);
+    const meta = await this.loadMeta();
+    const active = this.state.getWebSockets().filter((ws) => ws.readyState === undefined || ws.readyState === 1 || ws.readyState === 0);
+
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response(
-        JSON.stringify({ ok: true, players: this.sessions.size, maxPlayers: this.roomMeta.maxPlayers }),
+        JSON.stringify({ ok: true, players: active.length, maxPlayers: meta.maxPlayers, gameId: meta.gameId }),
         { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } }
       );
     }
 
+    const roomCode = (url.searchParams.get('room') || '').toUpperCase();
+    const isJoin = url.searchParams.get('join') === '1';
     const reqMax = Number(url.searchParams.get('max') || 0);
-    if (this.sessions.size === 0 && (reqMax === 2 || reqMax === 3 || reqMax === 4)) {
-      this.roomMeta.maxPlayers = reqMax;
+
+    // Prevent typoed join codes from silently creating empty ghost rooms
+    if (isJoin && active.length === 0) {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      server.accept();
+      server.send(JSON.stringify({
+        type: 'error',
+        code: 'NOT_FOUND',
+        message: `Room ${roomCode} not found. Ask the host to create it first.`,
+      }));
+      server.close(1000, 'Room not found');
+      return new Response(null, { status: 101, webSocket: client });
     }
 
-    const active = this.state.getWebSockets();
-    if (active.length >= this.roomMeta.maxPlayers) {
-      return new Response('Room is full', { status: 409 });
+    // If room is empty and host is creating it, persist requested room size
+    if (active.length === 0 && (reqMax === 2 || reqMax === 3 || reqMax === 4)) {
+      meta.maxPlayers = reqMax;
+      await this.saveMeta(meta);
     }
 
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
+    // Enforce room capacity with clear error message over WS
+    if (active.length >= meta.maxPlayers) {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      server.accept();
+      server.send(JSON.stringify({
+        type: 'error',
+        code: 'ROOM_FULL',
+        message: `Room ${roomCode} is full (${meta.maxPlayers}/${meta.maxPlayers} players).`,
+      }));
+      server.close(1000, 'Room full');
+      return new Response(null, { status: 101, webSocket: client });
+    }
 
     const taken = new Set();
     for (const ws of active) {
-      const m = this.sessions.get(ws) || this.recoverSession(ws);
-      taken.add(m.role);
+      const r = this.roleOf(ws);
+      if (r) taken.add(r);
     }
     const role = ROLES.find((r) => !taken.has(r)) || ROLES[active.length % 4];
 
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server, [role]);
-    this.sessions.set(server, { role, joinedAt: Date.now() });
 
     const playersList = this.getActiveRoles();
-    const roomCode = (url.searchParams.get('room') || '').toUpperCase();
+    if (!playersList.includes(role)) playersList.push(role);
+    const orderedRoles = ROLES.filter((r) => playersList.includes(r));
+
     server.send(JSON.stringify({
       type: 'welcome',
       role,
       room: roomCode,
-      players: playersList.length,
-      playerRoles: playersList,
-      maxPlayers: this.roomMeta.maxPlayers,
-      gameId: this.roomMeta.gameId,
+      players: orderedRoles.length,
+      playerRoles: orderedRoles,
+      maxPlayers: meta.maxPlayers,
+      gameId: meta.gameId,
     }));
 
-    if (playersList.length >= 2) {
+    if (orderedRoles.length >= 2) {
       this.broadcast({
         type: 'peer_joined',
         role,
-        players: playersList.length,
-        playerRoles: playersList,
-        maxPlayers: this.roomMeta.maxPlayers,
+        players: orderedRoles.length,
+        playerRoles: orderedRoles,
+        maxPlayers: meta.maxPlayers,
+        gameId: meta.gameId,
       }, null);
     }
 
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  getActiveRoles() {
-    const out = [];
-    for (const ws of this.state.getWebSockets()) {
-      const m = this.sessions.get(ws) || this.recoverSession(ws);
-      if (!out.includes(m.role)) out.push(m.role);
-    }
-    return ROLES.filter((r) => out.includes(r));
+  roleOf(ws) {
+    const tags = this.state.getTags?.(ws) || [];
+    return ROLES.find((r) => tags.includes(r)) || null;
   }
 
-  webSocketMessage(ws, raw) {
+  getActiveRoles() {
+    const out = new Set();
+    for (const ws of this.state.getWebSockets()) {
+      if (ws.readyState !== undefined && ws.readyState !== 1 && ws.readyState !== 0) continue;
+      const r = this.roleOf(ws);
+      if (r) out.add(r);
+    }
+    return ROLES.filter((r) => out.has(r));
+  }
+
+  async webSocketMessage(ws, raw) {
     let msg;
     try { msg = typeof raw === 'string' ? JSON.parse(raw) : null; } catch { return; }
     if (!msg || typeof msg.type !== 'string') return;
@@ -88,42 +139,36 @@ export class GameRoom {
       return;
     }
 
-    const meta = this.sessions.get(ws) || this.recoverSession(ws);
+    const role = this.roleOf(ws) || 'blue';
     if (msg.type === 'select_game' && typeof msg.gameId === 'string') {
-      this.roomMeta.gameId = msg.gameId;
+      const meta = await this.loadMeta();
+      meta.gameId = msg.gameId;
       if (msg.maxPlayers === 2 || msg.maxPlayers === 3 || msg.maxPlayers === 4) {
-        this.roomMeta.maxPlayers = msg.maxPlayers;
+        meta.maxPlayers = msg.maxPlayers;
       }
+      await this.saveMeta(meta);
     }
 
-    const outbound = JSON.stringify({ ...msg, from: meta.role });
+    const outbound = JSON.stringify({ ...msg, from: role });
     this.broadcast(outbound, ws, true);
   }
 
   webSocketClose(ws) {
-    const meta = this.sessions.get(ws) || this.recoverSession(ws);
-    this.sessions.delete(ws);
-    const list = this.getActiveRoles();
-    this.broadcast({ type: 'peer_left', role: meta.role, players: list.length, playerRoles: list }, ws);
+    const role = this.roleOf(ws) || 'blue';
+    try { ws.close(1000, 'Closed'); } catch {}
+    const list = this.getActiveRoles().filter((r) => r !== role);
+    this.broadcast({ type: 'peer_left', role, players: list.length, playerRoles: list }, ws);
   }
 
   webSocketError(ws) {
     this.webSocketClose(ws);
   }
 
-  recoverSession(ws) {
-    const tags = this.state.getTags?.(ws) || [];
-    const role = ROLES.find((r) => tags.includes(r)) || 'blue';
-    const meta = { role, joinedAt: Date.now() };
-    this.sessions.set(ws, meta);
-    return meta;
-  }
-
   broadcast(payload, excludeWs = null, alreadyString = false) {
     const text = alreadyString ? payload : JSON.stringify(payload);
     for (const ws of this.state.getWebSockets()) {
       if (ws === excludeWs) continue;
-      try { ws.send(text); } catch { this.sessions.delete(ws); }
+      try { ws.send(text); } catch {}
     }
   }
 }

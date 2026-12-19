@@ -10,11 +10,19 @@ export function generateRoomCode() {
   return code;
 }
 
+const STALE_RELAYS = new Set([
+  'wss://duo-arena-relay.workers.dev',
+  'ws://duo-arena-relay.workers.dev',
+]);
+
 export function getDefaultRelayUrl() {
   if (window.DUO_ARENA_RELAY_URL) return window.DUO_ARENA_RELAY_URL;
   try {
     const saved = localStorage.getItem('duo_arena_relay_url');
-    if (saved) return saved;
+    if (saved && !STALE_RELAYS.has(saved.replace(/\/+$/, ''))) return saved;
+    if (saved && STALE_RELAYS.has(saved.replace(/\/+$/, ''))) {
+      localStorage.removeItem('duo_arena_relay_url');
+    }
   } catch {}
   const host = window.location.hostname;
   if (host === 'localhost' || host === '127.0.0.1') {
@@ -60,7 +68,7 @@ export class OnlineClient {
     for (const fn of set) fn(payload);
   }
 
-  connect(roomCode, relayBase = getDefaultRelayUrl(), maxPlayers = 2) {
+  connect(roomCode, relayBase = getDefaultRelayUrl(), maxPlayers = 2, opts = {}) {
     this.disconnect(true);
     const code = roomCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (code.length < 4) {
@@ -69,7 +77,8 @@ export class OnlineClient {
     }
 
     const base = relayBase.replace(/\/+$/, '');
-    const wsUrl = `${base}/ws?room=${encodeURIComponent(code)}&max=${encodeURIComponent(maxPlayers)}`;
+    const joinFlag = opts.isJoin ? '&join=1' : '';
+    const wsUrl = `${base}/ws?room=${encodeURIComponent(code)}&max=${encodeURIComponent(maxPlayers)}${joinFlag}`;
     this.room = code;
     this.maxPlayers = maxPlayers;
 
@@ -105,6 +114,11 @@ export class OnlineClient {
         if (msg.type === 'pong') {
           this.pingMs = Math.max(1, Math.round(performance.now() - msg.t));
           this.emit('ping', { ms: this.pingMs });
+          return;
+        }
+        if (msg.type === 'error') {
+          failOnce(msg.message || 'Room error.');
+          try { ws.close(); } catch {}
           return;
         }
         if (msg.type === 'welcome') {
@@ -162,11 +176,15 @@ export class OnlineClient {
   startPing() {
     this.stopPing();
     const doPing = () => this.send('ping', { t: performance.now() });
-    doPing();
-    this.pingTimer = setInterval(doPing, 3500);
+    this._firstPing = setTimeout(doPing, 400);
+    this.pingTimer = setInterval(doPing, 4000);
   }
 
   stopPing() {
+    if (this._firstPing) {
+      clearTimeout(this._firstPing);
+      this._firstPing = null;
+    }
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
