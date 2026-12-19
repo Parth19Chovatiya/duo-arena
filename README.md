@@ -1,13 +1,13 @@
-# DUO ARENA — Instant 2-Player & Online Web Games
+# DUO ARENA — Instant 2–4 Player & Online Web Games
 
-19 original, fast, zero-download party games built with HTML5 Canvas 2D, ES Modules, and procedural Web Audio — optimized for **PC, laptop, tablet, and mobile (portrait & landscape)**.
+20 original, fast, zero-download party games built with HTML5 Canvas 2D, ES Modules, and procedural Web Audio — optimized for **PC, laptop, tablet, and mobile (portrait & landscape)**.
 
 ## Features
-- **19 Original Mini-Games** across **Arcade**, **Board**, and **Reflex** categories:
-  - *Board:* Metro Tycoon (24-tile 2.5D Business game with Bank/Loans/Debt, Mortgages & Live Trading!), Tic-Tac-Toe, Connect 4, Dots & Boxes, Memory Duel, Rock Paper Scissors, Checkers
+- **20 Original Mini-Games** across **Arcade**, **Board**, and **Reflex** categories:
+  - *Board:* **Metro Tycoon** (2–4P 24-tile 2.5D Business game with **Metro Pay contactless debit cards**, loans/debt, mortgages, hotels & live trading!), **Ludo** (2–4P classic 15×15 race with safe stars, captures & bonus rolls!), Tic-Tac-Toe, Connect 4, Dots & Boxes, Memory Duel, Rock Paper Scissors, Checkers
   - *Arcade:* Air Hockey, Pong Pulse, Sumo Clash, Tank Duel, Neon Snakes, Penalty Kick, Bumper Soccer, Beach Volley
   - *Reflex:* Reaction Duel, Tug of War, Math Blitz, Whack-a-Bot
-- **4 Ways to Play:** Local 2-Player, vs AI (`Chill` / `Balanced` / `Fierce`), **Cup Mode** (3- or 5-game series), and **Online Room-Code Multiplayer** (11 online-ready games via `?room=CODE` invite links).
+- **4 Ways to Play:** Local **2–4 Player** (pass-and-play), vs AI (`Chill` / `Balanced` / `Fierce`), **Cup Mode** (3- or 5-game series), and **Online Room-Code Multiplayer** (12 online-ready games via `?room=CODE` invite links, supporting 2–4 player rooms for Metro Tycoon & Ludo).
 - **PC, Laptop & Mobile Optimized:**
   - Dual keyboard support (`WASD` + `Arrows` for Red in 1P vs AI; `WASD` vs `Arrows` in 2P)
   - Shortcuts: `P` / `Esc` (pause), `M` (mute), `R` (restart on pause/victory), `Enter` (rematch)

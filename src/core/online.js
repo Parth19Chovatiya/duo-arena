@@ -29,8 +29,10 @@ export class OnlineClient {
   constructor() {
     this.ws = null;
     this.room = null;
-    this.role = null;       // 'red' (host) | 'blue' (guest)
+    this.role = null;        // 'red' (host) | 'blue' | 'green' | 'yellow'
     this.players = 0;
+    this.playerRoles = [];
+    this.maxPlayers = 2;
     this.pingMs = null;
     this.connected = false;
     this.listeners = new Map();
@@ -59,7 +61,7 @@ export class OnlineClient {
     for (const fn of set) fn(payload);
   }
 
-  connect(roomCode, relayBase = getDefaultRelayUrl()) {
+  connect(roomCode, relayBase = getDefaultRelayUrl(), maxPlayers = 2) {
     this.disconnect(true);
     const code = roomCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (code.length < 4) {
@@ -68,8 +70,9 @@ export class OnlineClient {
     }
 
     const base = relayBase.replace(/\/+$/, '');
-    const wsUrl = `${base}/ws?room=${encodeURIComponent(code)}`;
+    const wsUrl = `${base}/ws?room=${encodeURIComponent(code)}&max=${encodeURIComponent(maxPlayers)}`;
     this.room = code;
+    this.maxPlayers = maxPlayers;
 
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -108,21 +111,23 @@ export class OnlineClient {
         if (msg.type === 'welcome') {
           this.role = msg.role;
           this.players = msg.players;
+          this.playerRoles = msg.playerRoles || [msg.role];
+          this.maxPlayers = msg.maxPlayers || this.maxPlayers;
           this.room = msg.room || code;
-          if (!settled) {
-            settled = true;
-            resolve(msg);
-          }
+          if (!settled) { settled = true; resolve(msg); }
           this.emit('welcome', msg);
           return;
         }
         if (msg.type === 'peer_joined') {
           this.players = msg.players || 2;
+          if (msg.playerRoles) this.playerRoles = msg.playerRoles;
+          if (msg.maxPlayers) this.maxPlayers = msg.maxPlayers;
           this.emit('peer_joined', msg);
           return;
         }
         if (msg.type === 'peer_left') {
           this.players = msg.players || 1;
+          if (msg.playerRoles) this.playerRoles = msg.playerRoles;
           this.emit('peer_left', msg);
           return;
         }

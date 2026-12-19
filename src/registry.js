@@ -17,6 +17,7 @@ import volley from './games/volley.js';
 import rps from './games/rps.js';
 import checkers from './games/checkers.js';
 import tycoon from './games/tycoon.js';
+import ludo from './games/ludo.js';
 
 export const GAMES = [
   {
@@ -24,10 +25,11 @@ export const GAMES = [
     title: 'Metro Tycoon',
     category: 'board',
     online: true,
-    goal: '15 ROUNDS',
-    desc: '24-tile global city board! Buy, borrow, mortgage, build hotels & trade live.',
-    controls: '<b>Both:</b> Space/Click to roll & buy. Open <b>BANK</b> for loans/debt/mortgages & <b>TRADE</b> to swap cities or cash!',
-    hint: 'Space/Click: Roll · BANK: Loans & Mortgages · TRADE: Swap Cities',
+    multiplayer: true,
+    goal: '2-4P · CARD PAY',
+    desc: '24-tile global city board with Metro Pay contactless cards, loans, debt & live trading!',
+    controls: '<b>2–4P:</b> Space/Click to roll & pay by card. Open <b>BANK</b> for loans/debt/mortgages & <b>TRADE</b> to swap cities!',
+    hint: 'Space/Click: Roll · Tap debit card or BANK · TRADE with any rival',
     touchHint: 'Use Roll, Bank & Trade buttons below · Tap any city for info',
     module: tycoon,
     art: `<svg viewBox="0 0 280 150" xmlns="http://www.w3.org/2000/svg">
@@ -47,6 +49,47 @@ export const GAMES = [
       <circle cx="138" cy="70" r="3" fill="#ff4d6d"/>
       <circle cx="96" cy="90" r="10" fill="#ff4d6d" stroke="#fff" stroke-width="2.5"/>
       <circle cx="184" cy="64" r="10" fill="#2f80ff" stroke="#fff" stroke-width="2.5"/>
+    </svg>`,
+  },
+  {
+    id: 'ludo',
+    title: 'Ludo',
+    category: 'board',
+    online: true,
+    multiplayer: true,
+    goal: '2-4P · 4 HOME',
+    desc: 'Classic 15×15 race! Roll 6 to launch, capture rivals & rush all 4 tokens home.',
+    controls: '<b>2–4P:</b> Space/Enter or tap <b>ROLL DICE</b>, then tap a glowing token to move!',
+    hint: 'Space/Click: Roll · Roll 6 for bonus turn · Safe ★ tiles block captures',
+    touchHint: 'Tap ROLL DICE, then tap any glowing token to hop',
+    module: ludo,
+    art: `<svg viewBox="0 0 280 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="280" height="150" fill="#0f172a"/>
+      <rect x="74" y="9" width="132" height="132" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+      <rect x="74" y="9" width="52" height="52" rx="6" fill="#ff4d6d"/>
+      <rect x="154" y="9" width="52" height="52" rx="6" fill="#22c55e"/>
+      <rect x="74" y="89" width="52" height="52" rx="6" fill="#2f80ff"/>
+      <rect x="154" y="89" width="52" height="52" rx="6" fill="#facc15"/>
+      <rect x="85" y="20" width="30" height="30" rx="5" fill="#fff"/>
+      <rect x="165" y="20" width="30" height="30" rx="5" fill="#fff"/>
+      <rect x="85" y="100" width="30" height="30" rx="5" fill="#fff"/>
+      <rect x="165" y="100" width="30" height="30" rx="5" fill="#fff"/>
+      <polygon points="126,61 140,75 126,89" fill="#ff4d6d"/>
+      <polygon points="126,61 154,61 140,75" fill="#22c55e"/>
+      <polygon points="154,61 154,89 140,75" fill="#facc15"/>
+      <polygon points="126,89 140,75 154,89" fill="#2f80ff"/>
+      <circle cx="94" cy="29" r="5" fill="#ff4d6d"/>
+      <circle cx="106" cy="41" r="5" fill="#ff4d6d"/>
+      <circle cx="174" cy="29" r="5" fill="#22c55e"/>
+      <circle cx="186" cy="41" r="5" fill="#22c55e"/>
+      <circle cx="94" cy="109" r="5" fill="#2f80ff"/>
+      <circle cx="106" cy="121" r="5" fill="#2f80ff"/>
+      <circle cx="174" cy="109" r="5" fill="#facc15"/>
+      <circle cx="186" cy="121" r="5" fill="#facc15"/>
+      <rect x="128" y="63" width="24" height="24" rx="5" fill="#fff" stroke="#0f172a" stroke-width="2" transform="rotate(-12 140 75)"/>
+      <circle cx="135" cy="70" r="2.2" fill="#0f172a"/>
+      <circle cx="145" cy="80" r="2.2" fill="#0f172a"/>
+      <circle cx="140" cy="75" r="2.2" fill="#ff4d6d"/>
     </svg>`,
   },
   {

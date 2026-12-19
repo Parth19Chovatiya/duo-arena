@@ -111,6 +111,11 @@ class SoundEngine {
       case 'fake':
         this._tone(300, 0.09, 'sine', 0.09, 260);
         break;
+      case 'card':
+        // Crisp contactless debit-card tap beep
+        this._tone(1046, 0.08, 'sine', 0.14, 1046, 0);
+        this._tone(1568, 0.12, 'sine', 0.13, 1568, 0.085);
+        break;
       case 'win':
         this._tone(523, 0.14, 'triangle', 0.15, 523, 0);
         this._tone(659, 0.14, 'triangle', 0.15, 659, 0.1);

@@ -14,15 +14,19 @@ const g = canvas.getContext('2d');
 const vfx = new VFX();
 const input = new InputManager(canvas);
 
+const ALL_PLAYERS = ['red', 'blue', 'green', 'yellow'];
+
 const state = {
   view: 'hub',
   filter: 'all',
   selectedGame: null,
   mode: '2p',          // '2p' | 'ai'
+  playerCount: 2,      // 2 | 3 | 4 (for multiplayer: true games)
+  onlineMaxPlayers: 2, // 2 | 3 | 4
   difficulty: 'medium', // 'easy' | 'medium' | 'hard'
   activeGame: null,
   activeGameMeta: null,
-  scores: { red: 0, blue: 0 },
+  scores: { red: 0, blue: 0, green: 0, yellow: 0 },
   paused: false,
   countingDown: false,
   finished: false,
@@ -257,7 +261,7 @@ function renderHubGrid() {
         <div class="card-title">${game.title}</div>
         <div class="card-desc">${game.desc}</div>
         <div class="card-footer">
-          <span>${game.online ? '2P • AI • 🌐' : '2P • AI'}</span>
+          <span>${game.multiplayer ? '2-4P' : '2P'} • AI${game.online ? ' • 🌐' : ''}</span>
           <span class="card-meta">${played[game.id] ? `${played[game.id]} played` : game.goal}</span>
         </div>
       </div>
@@ -287,7 +291,7 @@ function bindHubUI() {
     audio.play('click');
     const url = window.location.href;
     if (navigator.share) {
-      try { await navigator.share({ title: 'DUO ARENA', text: 'Play 19 instant 2-player & online games!', url }); return; } catch {}
+      try { await navigator.share({ title: 'DUO ARENA', text: 'Play 20 instant 2–4 player & online games!', url }); return; } catch {}
     }
     try { await navigator.clipboard.writeText(url); showToast('Game link copied!'); }
     catch { showToast('Share: ' + url); }
@@ -337,6 +341,9 @@ function openPregame(gameId) {
   $('#pg-desc').textContent = meta.desc;
   $('#pg-controls').innerHTML = meta.controls;
   $('#btn-pg-online')?.classList.toggle('hidden', !meta.online);
+  $('#pg-count-wrap')?.classList.toggle('hidden', !meta.multiplayer);
+  if (!meta.multiplayer) state.playerCount = 2;
+  $$('#pg-count-pills .diff-pill').forEach((p) => p.classList.toggle('active', Number(p.dataset.count) === state.playerCount));
   syncPregameModeUI();
   openModal('modal-pregame');
 }
@@ -369,6 +376,13 @@ function bindModals() {
   $$('#pg-diff-wrap .diff-pill').forEach((pill) => {
     pill.addEventListener('click', () => {
       audio.play('click'); state.difficulty = pill.dataset.diff; syncPregameModeUI();
+    });
+  });
+  $$('#pg-count-pills .diff-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      audio.play('click');
+      state.playerCount = Number(pill.dataset.count);
+      $$('#pg-count-pills .diff-pill').forEach((x) => x.classList.toggle('active', x === pill));
     });
   });
   $('#btn-pg-play').addEventListener('click', () => {
@@ -482,7 +496,7 @@ function updateOnlineHudPill() {
   }
   pill.classList.remove('hidden');
   const ping = online.pingMs ? ` · ${online.pingMs}ms` : '';
-  const roleLabel = online.role === 'red' ? 'YOU: RED' : 'YOU: BLUE';
+  const roleLabel = `YOU: ${(online.role || 'RED').toUpperCase()}`;
   pill.textContent = `ROOM ${online.room} · ${roleLabel}${ping}`;
 }
 
@@ -509,6 +523,13 @@ function openOnlineModal(tab = 'create', prefillCode = null, preselectGame = nul
   if (preselectGame && onlineGames.some((gm) => gm.id === preselectGame)) {
     sel.value = preselectGame;
   }
+  const syncMaxWrap = () => {
+    const gm = getGameById(sel.value);
+    $('#online-max-wrap')?.classList.toggle('hidden', !gm?.multiplayer);
+    if (!gm?.multiplayer) state.onlineMaxPlayers = 2;
+    $$('#online-max-pills .diff-pill').forEach((p) => p.classList.toggle('active', Number(p.dataset.max) === state.onlineMaxPlayers));
+  };
+  syncMaxWrap();
   $('#online-relay-label').textContent = getDefaultRelayUrl();
   $('#online-host-lobby').classList.add('hidden');
   $('#btn-online-create').classList.remove('hidden');
@@ -535,9 +556,24 @@ function bindOnline() {
   $('#otab-join')?.addEventListener('click', () => { audio.play('click'); switchOnlineTab('join'); });
 
   $('#online-game-select')?.addEventListener('change', (e) => {
+    const gm = getGameById(e.target.value);
+    $('#online-max-wrap')?.classList.toggle('hidden', !gm?.multiplayer);
+    if (!gm?.multiplayer) state.onlineMaxPlayers = 2;
+    $$('#online-max-pills .diff-pill').forEach((p) => p.classList.toggle('active', Number(p.dataset.max) === state.onlineMaxPlayers));
     if (online.connected && online.role === 'red') {
-      online.send('select_game', { gameId: e.target.value });
+      online.send('select_game', { gameId: e.target.value, maxPlayers: state.onlineMaxPlayers });
     }
+  });
+
+  $$('#online-max-pills .diff-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      audio.play('click');
+      state.onlineMaxPlayers = Number(pill.dataset.max);
+      $$('#online-max-pills .diff-pill').forEach((x) => x.classList.toggle('active', x === pill));
+      if (online.connected && online.role === 'red') {
+        online.send('select_game', { gameId: $('#online-game-select').value, maxPlayers: state.onlineMaxPlayers });
+      }
+    });
   });
 
   $('#btn-online-create')?.addEventListener('click', async () => {
@@ -545,14 +581,16 @@ function bindOnline() {
     setOnlineError('');
     const code = generateRoomCode();
     const selGame = $('#online-game-select').value;
+    const gm = getGameById(selGame);
+    const maxP = gm?.multiplayer ? state.onlineMaxPlayers : 2;
     $('#btn-online-create').disabled = true;
     try {
-      await online.connect(code);
-      online.send('select_game', { gameId: selGame });
+      await online.connect(code, getDefaultRelayUrl(), maxP);
+      online.send('select_game', { gameId: selGame, maxPlayers: maxP });
       $('#online-room-code').textContent = online.room;
       $('#online-host-lobby').classList.remove('hidden');
       $('#btn-online-create').classList.add('hidden');
-      $('#online-host-status').textContent = 'Waiting for friend to join...';
+      $('#online-host-status').textContent = `Waiting for players (1/${maxP})...`;
       $('#online-host-status').classList.remove('ready');
     } catch (err) {
       setOnlineError(err.message || 'Could not create room.');
@@ -577,9 +615,11 @@ function bindOnline() {
   $('#btn-online-start')?.addEventListener('click', () => {
     audio.play('click');
     const gameId = $('#online-game-select').value;
+    const gm = getGameById(gameId);
     const seed = Math.floor(Math.random() * 1e9);
-    online.send('start_match', { gameId, seed });
-    launchOnlineMatch(gameId, seed);
+    const count = gm?.multiplayer ? Math.max(2, online.players) : 2;
+    online.send('start_match', { gameId, seed, playerCount: count });
+    launchOnlineMatch(gameId, seed, count);
   });
 
   $('#btn-online-join')?.addEventListener('click', async () => {
@@ -593,8 +633,8 @@ function bindOnline() {
     $('#online-join-status').textContent = 'Connecting...';
     $('#btn-online-join').disabled = true;
     try {
-      await online.connect(code);
-      $('#online-join-status').textContent = 'Connected! Waiting for host to start...';
+      const msg = await online.connect(code, getDefaultRelayUrl(), 4);
+      $('#online-join-status').textContent = `Joined as ${msg.role.toUpperCase()}! Waiting for host (${msg.players}/${msg.maxPlayers})...`;
       $('#online-join-status').classList.add('ready');
     } catch (err) {
       $('#online-join-status').textContent = '';
@@ -605,45 +645,45 @@ function bindOnline() {
   });
 
   // Global online events
-  online.on('peer_joined', () => {
+  online.on('peer_joined', (msg) => {
     if (online.role === 'red') {
       const st = $('#online-host-status');
-      st.textContent = 'Friend joined! Ready to play!';
+      const count = msg.players || online.players || 2;
+      const maxP = msg.maxPlayers || online.maxPlayers || 2;
+      st.textContent = `${count}/${maxP} players joined! Ready to start!`;
       st.classList.add('ready');
       $('#btn-online-start').classList.remove('hidden');
       audio.play('signal');
-      showToast('Friend joined the room!');
+      showToast(`Player joined (${count}/${maxP})!`);
     }
   });
 
   online.on('start_match', (msg) => {
-    launchOnlineMatch(msg.gameId, msg.seed || 42);
+    launchOnlineMatch(msg.gameId, msg.seed || 42, msg.playerCount || 2);
   });
 
   online.on('rematch', (msg) => {
     closeModal('modal-victory');
     if (state.onlineMode && state.activeGameMeta) {
-      launchOnlineMatch(state.activeGameMeta.id, msg.seed || 42);
+      launchOnlineMatch(state.activeGameMeta.id, msg.seed || 42, state.playerCount);
     }
   });
 
   online.on('peer_left', () => {
     if (state.onlineMode) {
-      showToast('Opponent disconnected.');
-      const st = $('#online-host-status');
-      if (st) { st.textContent = 'Friend left. Waiting...'; st.classList.remove('ready'); }
-      $('#btn-online-start')?.classList.add('hidden');
+      showToast('A player disconnected.');
     }
   });
 
   online.on('ping', () => updateOnlineHudPill());
 }
 
-function launchOnlineMatch(gameId, seed) {
+function launchOnlineMatch(gameId, seed, playerCount = 2) {
   const meta = getGameById(gameId);
   if (!meta) return;
   state.cup = null;
   state.onlineMode = true;
+  state.playerCount = meta.multiplayer ? Math.min(4, Math.max(2, playerCount)) : 2;
   closeOnlineModal(true);
   closeModal('modal-victory');
   startMatch(meta, '2p', 'medium', { onlineSeed: seed });
@@ -689,30 +729,48 @@ function resizeCanvas() {
 }
 
 function updateHUD() {
-  $('#hud-p1-score').textContent = state.scores.red;
-  $('#hud-p2-score').textContent = state.scores.blue;
-  $('#hud-p1-name').textContent = 'RED';
-  $('#hud-p2-name').textContent = state.mode === 'ai' ? 'AI' : 'BLUE';
-  if (state.activeGameMeta) {
-    $('#hud-game-title').textContent = state.cup
-      ? `CUP ${state.cup.index + 1}/${state.cup.length} · ${state.activeGameMeta.title.toUpperCase()}`
-      : state.activeGameMeta.title.toUpperCase();
-    $('#hud-goal').textContent = state.activeGameMeta.goal;
+  const isMulti = state.activeGameMeta?.multiplayer && state.playerCount > 2;
+  $('#hud-scoreboard-2p')?.classList.toggle('hidden', isMulti);
+  $('#hud-scoreboard-4p')?.classList.toggle('hidden', !isMulti);
+
+  if (isMulti) {
+    for (const pl of ALL_PLAYERS) {
+      const chip = $(`#hud4-${pl}`);
+      const val = $(`#hud4-${pl}-s`);
+      const show = ALL_PLAYERS.indexOf(pl) < state.playerCount;
+      chip?.classList.toggle('hidden', !show);
+      if (val) val.textContent = state.scores[pl] ?? 0;
+    }
+  } else {
+    $('#hud-p1-score').textContent = state.scores.red ?? 0;
+    $('#hud-p2-score').textContent = state.scores.blue ?? 0;
+    $('#hud-p1-name').textContent = 'RED';
+    $('#hud-p2-name').textContent = state.mode === 'ai' ? 'AI' : 'BLUE';
+    if (state.activeGameMeta) {
+      $('#hud-game-title').textContent = state.cup
+        ? `CUP ${state.cup.index + 1}/${state.cup.length} · ${state.activeGameMeta.title.toUpperCase()}`
+        : state.activeGameMeta.title.toUpperCase();
+      $('#hud-goal').textContent = state.activeGameMeta.goal;
+    }
   }
 }
 
 function setTurnIndicator(player) {
-  const p1 = $('#hud-p1');
-  const p2 = $('#hud-p2');
-  p1.classList.toggle('active-turn', player === 'red');
-  p2.classList.toggle('active-turn', player === 'blue');
+  $('#hud-p1')?.classList.toggle('active-turn', player === 'red');
+  $('#hud-p2')?.classList.toggle('active-turn', player === 'blue');
+  for (const pl of ALL_PLAYERS) {
+    $(`#hud4-${pl}`)?.classList.toggle('active-turn', player === pl);
+  }
   const toast = $('#turn-toast');
   clearTimeout(state.turnToastTimer);
   if (!player) {
     toast.classList.add('hidden');
     return;
   }
-  toast.textContent = player === 'red' ? 'RED TURN' : (state.mode === 'ai' ? 'AI TURN' : 'BLUE TURN');
+  const label = (player === 'blue' && state.mode === 'ai' && state.playerCount === 2)
+    ? 'AI TURN'
+    : `${player.toUpperCase()} TURN`;
+  toast.textContent = label;
   toast.className = `turn-toast ${player}`;
   state.turnToastTimer = setTimeout(() => toast.classList.add('hidden'), 1200);
 }
@@ -727,7 +785,9 @@ function startMatch(meta, mode, difficulty, opts = {}) {
   state.activeGame = meta.module;
   state.mode = mode;
   state.difficulty = difficulty;
-  state.scores = { red: 0, blue: 0 };
+  state.scores = { red: 0, blue: 0, green: 0, yellow: 0 };
+  if (!meta.multiplayer) state.playerCount = 2;
+  const activePlayers = ALL_PLAYERS.slice(0, meta.multiplayer ? state.playerCount : 2);
   state.paused = false;
   state.finished = false;
   vfx.clear();
@@ -740,7 +800,7 @@ function startMatch(meta, mode, difficulty, opts = {}) {
   setTurnIndicator(null);
   const useTouchHint = input.isTouch || window.innerWidth < 768;
   $('#control-hint-bar').textContent = state.onlineMode
-    ? `Online Room ${online.room} · You are ${online.role === 'red' ? 'RED (Host)' : 'BLUE (Guest)'}`
+    ? `Online Room ${online.room} · You are ${(online.role || 'red').toUpperCase()}`
     : (useTouchHint && meta.touchHint ? meta.touchHint : meta.hint);
 
   const onlineCtx = state.onlineMode && online.connected ? {
@@ -756,6 +816,8 @@ function startMatch(meta, mode, difficulty, opts = {}) {
     width: state.stageW,
     height: state.stageH,
     mode,
+    playerCount: activePlayers.length,
+    activePlayers,
     difficulty,
     isTouch: input.isTouch || window.innerWidth < 768,
     online: onlineCtx,
@@ -769,6 +831,10 @@ function startMatch(meta, mode, difficulty, opts = {}) {
     setScore: (red, blue) => {
       state.scores.red = red;
       state.scores.blue = blue;
+      updateHUD();
+    },
+    setScores: (map) => {
+      Object.assign(state.scores, map);
       updateHUD();
     },
     addScore: (player, delta = 1) => {
@@ -914,13 +980,14 @@ function finishMatch(winner) {
   ads.onMatchFinished();
 
   const card = $('#victory-card');
-  card.classList.remove('red-win', 'blue-win', 'tie-win');
+  card.classList.remove('red-win', 'blue-win', 'green-win', 'yellow-win', 'tie-win');
 
   const p2Label = state.mode === 'ai' ? 'AI' : 'BLUE';
   $('#vic-p1-name').textContent = 'RED';
   $('#vic-p2-name').textContent = p2Label;
   $('#vic-p1-score').textContent = state.scores.red;
   $('#vic-p2-score').textContent = state.scores.blue;
+  $('#vic-score-row')?.classList.toggle('hidden', state.playerCount > 2);
 
   const cupBox = $('#cup-progress-box');
   const btnPrimary = $('#btn-vic-primary');
@@ -977,7 +1044,9 @@ function finishMatch(winner) {
     $('#vic-kicker').textContent = state.activeGameMeta?.title.toUpperCase() || 'MATCH OVER';
     $('#vic-crown').textContent = winner === 'tie' ? '🤝' : '👑';
     if (winner === 'red') { $('#vic-title').textContent = 'RED WINS!'; card.classList.add('red-win'); }
-    else if (winner === 'blue') { $('#vic-title').textContent = `${p2Label} WINS!`; card.classList.add('blue-win'); }
+    else if (winner === 'blue') { $('#vic-title').textContent = `${state.playerCount > 2 ? 'BLUE' : p2Label} WINS!`; card.classList.add('blue-win'); }
+    else if (winner === 'green') { $('#vic-title').textContent = 'GREEN WINS!'; card.classList.add('green-win'); }
+    else if (winner === 'yellow') { $('#vic-title').textContent = 'YELLOW WINS!'; card.classList.add('yellow-win'); }
     else { $('#vic-title').textContent = 'IT’S A TIE!'; card.classList.add('tie-win'); }
     btnPrimary.textContent = 'REMATCH';
     btnPrimary.onclick = () => {

@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1120" />
-  <meta name="description" content="Play 19 fast, free 2-player and AI mini-games instantly in your browser — no download needed! Metro Tycoon, Air Hockey, Bumper Soccer, Penalty Kick, Checkers, Connect 4, and more on PC, laptop, or mobile." />
-  <meta property="og:title" content="DUO ARENA — Free Instant 2-Player Web Games" />
-  <meta property="og:description" content="19 instant 2-player, AI & online party games for desktop and mobile. No downloads!" />
+  <meta name="description" content="Play 20 fast, free 2-4 player and AI mini-games instantly in your browser — no download needed! Metro Tycoon (with Card Payments & Trading), Ludo, Air Hockey, Bumper Soccer, Penalty Kick, Checkers & more." />
+  <meta property="og:title" content="DUO ARENA — Free Instant 2-4 Player Web Games" />
+  <meta property="og:description" content="20 instant 2-4 player, AI & online party games for desktop and mobile. No downloads!" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -110,7 +110,7 @@
           <svg viewBox="0 0 24 24" class="icon"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
         </button>
 
-        <div class="hud-scoreboard">
+        <div class="hud-scoreboard" id="hud-scoreboard-2p">
           <div class="hud-player red" id="hud-p1">
             <span class="hud-name" id="hud-p1-name">RED</span>
             <span class="hud-score" id="hud-p1-score">0</span>
@@ -123,6 +123,13 @@
             <span class="hud-score" id="hud-p2-score">0</span>
             <span class="hud-name" id="hud-p2-name">BLUE</span>
           </div>
+        </div>
+
+        <div class="hud-scoreboard-4p hidden" id="hud-scoreboard-4p">
+          <div class="hud-chip red" id="hud4-red"><span>R</span><b id="hud4-red-s">0</b></div>
+          <div class="hud-chip blue" id="hud4-blue"><span>B</span><b id="hud4-blue-s">0</b></div>
+          <div class="hud-chip green hidden" id="hud4-green"><span>G</span><b id="hud4-green-s">0</b></div>
+          <div class="hud-chip yellow hidden" id="hud4-yellow"><span>Y</span><b id="hud4-yellow-s">0</b></div>
         </div>
 
         <div class="hud-right-btns">
@@ -164,8 +171,17 @@
           <p id="pg-desc" class="sheet-desc"></p>
           <div id="pg-controls" class="controls-box"></div>
 
+          <div id="pg-count-wrap" class="diff-wrap hidden">
+            <div class="diff-label">Players</div>
+            <div class="diff-pills" id="pg-count-pills">
+              <button class="diff-pill active" data-count="2">2P</button>
+              <button class="diff-pill" data-count="3">3P</button>
+              <button class="diff-pill" data-count="4">4P</button>
+            </div>
+          </div>
+
           <div class="mode-toggle" role="group" aria-label="Player mode">
-            <button id="pg-mode-2p" class="mode-btn active" data-mode="2p">👥 2 Players</button>
+            <button id="pg-mode-2p" class="mode-btn active" data-mode="2p">👥 Local</button>
             <button id="pg-mode-ai" class="mode-btn" data-mode="ai">🤖 vs AI</button>
           </div>
           <button id="btn-pg-online" class="btn-online-inline hidden">🌐 Create Online Room Instead</button>
@@ -294,8 +310,17 @@
 
           <!-- Create Panel -->
           <div id="online-panel-create">
-            <div class="diff-label">Choose Game (11 Online-Ready)</div>
+            <div class="diff-label">Choose Game (12 Online-Ready)</div>
             <select id="online-game-select" class="online-select"></select>
+
+            <div id="online-max-wrap" class="diff-wrap hidden">
+              <div class="diff-label">Room Size</div>
+              <div class="diff-pills" id="online-max-pills">
+                <button class="diff-pill active" data-max="2">2 Players</button>
+                <button class="diff-pill" data-max="3">3 Players</button>
+                <button class="diff-pill" data-max="4">4 Players</button>
+              </div>
+            </div>
 
             <div id="online-host-lobby" class="online-lobby-box hidden">
               <div class="online-code-label">ROOM CODE</div>
