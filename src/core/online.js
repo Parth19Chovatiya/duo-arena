@@ -20,9 +20,8 @@ export function getDefaultRelayUrl() {
   if (host === 'localhost' || host === '127.0.0.1') {
     return 'ws://localhost:8787';
   }
-  // In production, replace with your deployed Cloudflare Worker URL:
-  // e.g. wss://duo-arena-relay.<your-subdomain>.workers.dev
-  return 'wss://duo-arena-relay.workers.dev';
+  // Deployed Cloudflare Durable Objects WebSocket Relay (2-4P rooms)
+  return 'wss://duo-arena-relay.godfather-douarena.workers.dev';
 }
 
 export class OnlineClient {
