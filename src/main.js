@@ -287,7 +287,7 @@ function bindHubUI() {
     audio.play('click');
     const url = window.location.href;
     if (navigator.share) {
-      try { await navigator.share({ title: 'DUO ARENA', text: 'Play 18 instant 2-player games!', url }); return; } catch {}
+      try { await navigator.share({ title: 'DUO ARENA', text: 'Play 19 instant 2-player & online games!', url }); return; } catch {}
     }
     try { await navigator.clipboard.writeText(url); showToast('Game link copied!'); }
     catch { showToast('Share: ' + url); }

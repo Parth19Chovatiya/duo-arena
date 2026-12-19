@@ -16,8 +16,39 @@ import soccer from './games/soccer.js';
 import volley from './games/volley.js';
 import rps from './games/rps.js';
 import checkers from './games/checkers.js';
+import tycoon from './games/tycoon.js';
 
 export const GAMES = [
+  {
+    id: 'tycoon',
+    title: 'Metro Tycoon',
+    category: 'board',
+    online: true,
+    goal: '15 ROUNDS',
+    desc: '24-tile global city board! Buy, borrow, mortgage, build hotels & trade live.',
+    controls: '<b>Both:</b> Space/Click to roll & buy. Open <b>BANK</b> for loans/debt/mortgages & <b>TRADE</b> to swap cities or cash!',
+    hint: 'Space/Click: Roll · BANK: Loans & Mortgages · TRADE: Swap Cities',
+    touchHint: 'Use Roll, Bank & Trade buttons below · Tap any city for info',
+    module: tycoon,
+    art: `<svg viewBox="0 0 280 150" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="g-ty" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f2942"/><stop offset="1" stop-color="#172554"/></linearGradient></defs>
+      <rect width="280" height="150" fill="url(#g-ty)"/>
+      <g transform="translate(140,76) scale(1,0.56) rotate(45)">
+        <rect x="-56" y="-56" width="112" height="112" rx="10" fill="#0d2f28" stroke="#fbbf24" stroke-width="4"/>
+        <rect x="-56" y="-56" width="112" height="20" fill="#f59e0b"/>
+        <rect x="-56" y="36" width="112" height="20" fill="#14b8a6"/>
+        <rect x="-56" y="-36" width="20" height="72" fill="#a855f7"/>
+        <rect x="36" y="-36" width="20" height="72" fill="#eab308"/>
+        <rect x="-36" y="-36" width="72" height="72" fill="#164e3e" stroke="rgba(255,255,255,.2)" stroke-width="2"/>
+      </g>
+      <rect x="122" y="54" width="32" height="32" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="2" transform="rotate(-12 138 70)"/>
+      <circle cx="131" cy="63" r="3" fill="#0f172a"/>
+      <circle cx="145" cy="77" r="3" fill="#0f172a"/>
+      <circle cx="138" cy="70" r="3" fill="#ff4d6d"/>
+      <circle cx="96" cy="90" r="10" fill="#ff4d6d" stroke="#fff" stroke-width="2.5"/>
+      <circle cx="184" cy="64" r="10" fill="#2f80ff" stroke="#fff" stroke-width="2.5"/>
+    </svg>`,
+  },
   {
     id: 'air-hockey',
     title: 'Air Hockey',
