@@ -20,6 +20,8 @@ def transform_html(text: str) -> str:
     text = re.sub(r'(href|src)="([^"]+?)\?v=[^"]*"', r'\1="\2"', text)
     # Remove PWA manifest link (not used in portal iframes)
     text = re.sub(r'\s*<link rel="manifest"[^>]*/>\s*\n', '\n', text)
+    # Remove Google AdSense (CrazyGames strictly forbids external ads!)
+    text = re.sub(r'\s*<script[^>]*googlesyndication\.com[^>]*></script>\s*\n', '\n', text)
     # Inject CrazyGames SDK v3 before </head>
     sdk_tag = '  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n'
     if 'crazygames-sdk-v3.js' not in text:
@@ -32,8 +34,9 @@ def transform_js(rel_posix: str, text: str) -> str:
     # Strip ?v=... from ES module imports
     text = re.sub(r"(from\s+['\"][^'\"]+?)\?v=[^'\"]*(['\"])", r"\1\2", text)
     if rel_posix == "src/core/ads.js":
-        text = text.replace("enabled: false,", "enabled: true,", 1)
-        text = text.replace("provider: 'none',", "provider: 'crazygames',", 1)
+        text = re.sub(r"enabled:\s*(?:true|false),.*", "enabled: true,          // Active for CrazyGames SDK v3", text, count=1)
+        text = re.sub(r"provider:\s*'[^']+',", "provider: 'crazygames',", text, count=1)
+        text = re.sub(r"adsenseClient:\s*'[^']*',", "adsenseClient: '',", text, count=1)
     return text
 
 def build():

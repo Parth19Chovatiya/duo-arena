@@ -6,9 +6,9 @@
 //   3. For AdSense H5, paste your publisher line into ads.txt at the repo root.
 
 export const AD_CONFIG = {
-  enabled: false,          // Flip true once approved by your ad provider or portal
-  provider: 'none',        // 'poki' | 'crazygames' | 'adsense-h5' | 'adinplay' | 'none'
-  adsenseClient: '',       // e.g. 'ca-pub-XXXXXXXXXXXXXXXX' (used with adsense-h5)
+  enabled: true,          // Active for Google AdSense (ca-pub-1934168841382425)
+  provider: 'adsense-h5',  // 'poki' | 'crazygames' | 'adsense-h5' | 'adinplay' | 'none'
+  adsenseClient: 'ca-pub-1934168841382425',
   interstitialEvery: 2,    // At most 1 interstitial every N finished matches (never mid-game)
   minCooldownSec: 75,      // Minimum seconds between interstitial breaks
   testMode: false,         // Sets AdSense adTest='on' / logs SDK calls while testing
@@ -31,8 +31,8 @@ export const ads = {
     if (typeof onAudioMute === 'function') muteCallback = onAudioMute;
     if (!AD_CONFIG.enabled || AD_CONFIG.provider === 'none') return;
 
-    // Only show HTML banner slot for self-hosted web ad networks
-    if (AD_CONFIG.provider === 'adsense-h5' || AD_CONFIG.provider === 'adinplay') {
+    // Show HTML banner slot only when a custom AdinPlay unit is wired (AdSense uses Auto Ads / adBreak)
+    if (AD_CONFIG.provider === 'adinplay') {
       const slot = document.getElementById('ad-banner-slot');
       if (slot) slot.classList.remove('hidden');
     }
