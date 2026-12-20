@@ -112,6 +112,7 @@ export const ads = {
       if (AD_CONFIG.provider === 'crazygames' && window.CrazyGames?.SDK?.ad?.requestAd) {
         await new Promise((resolve) => {
           window.CrazyGames.SDK.ad.requestAd('midgame', {
+            adStarted: () => setAdMuted(true),
             adFinished: resolve,
             adError: resolve,
           });
@@ -155,6 +156,7 @@ export const ads = {
       if (AD_CONFIG.provider === 'crazygames' && window.CrazyGames?.SDK?.ad?.requestAd) {
         const earned = await new Promise((resolve) => {
           window.CrazyGames.SDK.ad.requestAd('rewarded', {
+            adStarted: () => setAdMuted(true),
             adFinished: () => resolve(true),
             adError: () => resolve(false),
           });
