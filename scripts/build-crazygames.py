@@ -55,6 +55,13 @@ def build():
         zf.writestr("styles.css", css)
         entries.append("styles.css")
 
+        # 2b. Legal / Info HTML pages (supports CrazyGames Privacy/Terms check!)
+        for page in ("about.html", "privacy.html", "terms.html", "contact.html"):
+            p = ROOT / page
+            if p.exists():
+                zf.writestr(page, p.read_bytes())
+                entries.append(page)
+
         # 3. src/**/*.js (sorted, strict POSIX paths)
         src_dir = ROOT / "src"
         for p in sorted(src_dir.rglob("*.js")):
