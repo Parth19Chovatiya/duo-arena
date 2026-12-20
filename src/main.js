@@ -617,7 +617,7 @@ function bindOnline() {
     audio.play('click');
     if (!online.room) return;
     const base = `${window.location.origin}${window.location.pathname}`;
-    const invite = `${base}?room=${online.room}`;
+    const invite = ads.inviteLink({ room: online.room }) || `${base}?room=${online.room}`;
     try {
       await navigator.clipboard.writeText(invite);
       showToast(`Invite link copied! (${online.room})`);

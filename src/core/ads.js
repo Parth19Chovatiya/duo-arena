@@ -43,6 +43,8 @@ export const ads = {
         window.PokiSDK.gameLoadingFinished?.();
       } else if (AD_CONFIG.provider === 'crazygames' && window.CrazyGames?.SDK) {
         await window.CrazyGames.SDK.init();
+        window.CrazyGames.SDK.game?.loadingStart?.();
+        window.CrazyGames.SDK.game?.loadingStop?.();
       } else if (AD_CONFIG.provider === 'adsense-h5') {
         window.adsbygoogle = window.adsbygoogle || [];
         window.adBreak = window.adConfig = function (o) { window.adsbygoogle.push(o); };
@@ -83,6 +85,15 @@ export const ads = {
     try {
       if (AD_CONFIG.provider === 'crazygames') window.CrazyGames?.SDK?.game?.happytime?.();
     } catch {}
+  },
+
+  inviteLink(params = {}) {
+    if (!AD_CONFIG.enabled || AD_CONFIG.provider !== 'crazygames') return null;
+    try {
+      return window.CrazyGames?.SDK?.game?.inviteLink?.(params) || null;
+    } catch {
+      return null;
+    }
   },
 
   onMatchFinished() {
